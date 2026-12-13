@@ -90,13 +90,13 @@
   <div id="hud">
     <div class="topbar">
       <div><div class="brandline"><div class="brand">VÉU DA NOITE</div><button class="info-tab" id="infoToggle" type="button" aria-expanded="false" aria-controls="infoPanel">BESTIÁRIO</button></div><div class="stage">A BRUXA · <span id="stageLabel">FASE 1</span></div><div class="stage" id="enemyCount">INIMIGOS 0/8</div></div>
-      <div class="healthbox"><div class="healthline"><span>Vitalidade</span><span id="healthText">200 / 200</span></div><div class="bar"><span id="healthBar"></span></div></div>
+      <div class="healthbox"><div class="healthline"><span>Vitalidade</span><span id="healthText">220 / 220</span></div><div class="bar"><span id="healthBar"></span></div></div>
     </div>
     <aside class="info-panel" id="infoPanel" aria-hidden="true" hidden>
       <div class="info-heading"><div><div class="eyebrow">Arquivo do Véu</div><h2>Personagens & criaturas</h2></div><button class="info-close" id="infoClose" type="button" aria-label="Fechar bestiário">×</button></div>
       <div class="info-scroll">
         <h3 class="codex-section">Personagens jogáveis</h3>
-        <article class="codex-card"><span class="codex-kind">Personagem jogável</span><h3>Bruxa Negra</h3><div class="codex-stats">200 HP · 27,72 dano base · 3,77 ataques/s</div><p><strong>Varinha:</strong> projétil mágico de médio alcance; cada acerto carrega 5% do especial. <strong>Chuva de corvos (E):</strong> exige 100% de carga, tem 230 de alcance, dura 4 s, atordoa por 2 s e causa dano aumentado. Os corvos caem no chão e suas carcaças permanecem até a próxima fase. <strong>Após ressuscitar — Eclipse Rubro:</strong> uma implosão de corvos carmesins puxa e fere os inimigos, terminando em uma explosão; a forma causa 10% mais dano.</p><p><strong>Aliados:</strong> a cada 30 acertos básicos, invoca um corvo (máximo 3), com 300 HP e 100 de dano por investida. <strong>Onda de corvos:</strong> ao receber dano, 15% de chance de prender o agressor por 3 s; o enxame dura 4 s e causa 100 de dano ao final. <strong>Ressurreição:</strong> uma vez por jornada, retorna com metade da vida máxima e veste o Manto da Fúria da forma do eclipse.</p></article>
+        <article class="codex-card"><span class="codex-kind">Personagem jogável</span><h3>Bruxa Negra</h3><div class="codex-stats">220 HP · 27,72 dano base · 3,77 ataques/s</div><p><strong>Varinha:</strong> projétil mágico de médio alcance; cada acerto carrega 5% do especial. <strong>Chuva de corvos (E):</strong> exige 100% de carga, tem 230 de alcance, dura 4 s, atordoa por 2 s e causa dano aumentado. Os corvos caem no chão e suas carcaças permanecem até a próxima fase. <strong>Após ressuscitar — Eclipse Rubro:</strong> uma implosão de corvos carmesins puxa e fere os inimigos, terminando em uma explosão; a forma causa 20% mais dano e seu especial atordoa por 4 s.</p><p><strong>Aliados:</strong> a cada 30 acertos básicos, invoca um corvo (máximo 3), com 300 HP e 100 de dano por investida. <strong>Onda de corvos:</strong> ao receber dano, 15% de chance de prender o agressor por 3 s; o enxame dura 4 s e causa 100 de dano ao final. <strong>Ressurreição:</strong> uma vez por jornada, retorna com metade da vida máxima e veste o Manto da Fúria da forma do eclipse.</p></article>
         <h3 class="codex-section">Inimigos NPC</h3>
         <article class="codex-card"><span class="codex-kind">Inimigo · corpo a corpo</span><h3>Sombra</h3><div class="codex-stats">54 HP · 12 dano base</div><p>Caçador equilibrado que persegue a bruxa e ataca quando chega perto. Inimigos podem tentar esquivar dos disparos, mas não conseguem sempre.</p></article>
         <article class="codex-card"><span class="codex-kind">Inimigo · veloz</span><h3>Corredor</h3><div class="codex-stats">44 HP · 14,4 dano base</div><p>Flanqueia em zigue-zague e dispara arrancadas para encurtar a distância.</p></article>
@@ -151,7 +151,43 @@
     const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
     const arenaBackdrop=document.createElement("canvas");
     const backdropCtx=arenaBackdrop.getContext("2d");
-    let w=0,h=0,dpr=1,last=0,game=null,intro=null,selecting=true,mouse={x:0,y:0,down:false},noticeTimer=0;
+    let w=0,h=0,dpr=1,last=0,game=null,intro=null,selecting=true,mouse={x:0,y:0,down:false},noticeTimer=0,audioContext=null;
+    function ensureAudio(){
+    if(!audioContext){
+      const AudioContext=window.AudioContext||window.webkitAudioContext;
+      if(!AudioContext)return null;
+      audioContext=new AudioContext();
+    }
+    if(audioContext.state==="suspended")audioContext.resume();
+    return audioContext;
+    }
+    function playTone(frequency,duration,volume=.04,type="sine",slide=null,delay=0){
+    const audio=ensureAudio();
+    if(!audio)return;
+    volume=Math.min(volume*2.5,.18);
+    const start=audio.currentTime+delay,oscillator=audio.createOscillator(),gain=audio.createGain();
+    oscillator.type=type;
+    oscillator.frequency.setValueAtTime(frequency,start);
+    if(slide!==null)oscillator.frequency.exponentialRampToValueAtTime(Math.max(20,slide),start+duration);
+    gain.gain.setValueAtTime(.0001,start);
+    gain.gain.exponentialRampToValueAtTime(volume,start+.012);
+    gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
+    oscillator.connect(gain);gain.connect(audio.destination);
+    oscillator.start(start);oscillator.stop(start+duration+.02);
+    }
+    function playSfx(name){
+    if(name==="shoot"){playTone(520,.09,.025,"triangle",820)}
+    else if(name==="hit"){playTone(180,.07,.035,"square",90)}
+    else if(name==="hurt"){playTone(130,.18,.05,"sawtooth",55)}
+    else if(name==="special"){playTone(110,.55,.055,"sine",440);playTone(220,.42,.035,"triangle",660,.08)}
+    else if(name==="summon"){playTone(330,.28,.04,"triangle",660);playTone(660,.22,.025,"sine",990,.08)}
+    else if(name==="revive"){
+      playTone(90,.9,.07,"sawtooth",360);playTone(180,.75,.045,"triangle",720,.12);
+      playTone(300,.15,.07,"sawtooth",520,.24);playTone(470,.13,.07,"sawtooth",280,.42);
+      playTone(330,.16,.075,"sawtooth",560,.59);playTone(520,.2,.08,"sawtooth",240,.8);
+    }
+    else if(name==="pickup"){playTone(440,.12,.035,"sine",880);playTone(660,.14,.025,"sine",1320,.07)}
+    }
     function resize(){
       const oldW=w,oldH=h;
       dpr=Math.min(window.devicePixelRatio||1,2);
@@ -183,7 +219,7 @@
     window.addEventListener("resize",resize);resize();
 
     function makeGame(){
-      game={phase:1,kills:0,phaseKills:0,player:{x:w*.18,y:h*.52,r:19,hp:200,maxHp:200,damage:27.72,speed:235,attack:0,specialCharge:0,successfulHits:0,invuln:0,poisonTime:0,poisonTick:0,facing:0,revivalUsed:false,revived:false},enemies:[],shots:[],enemyShots:[],crows:[],crowCorpses:[],crowSwarms:[],rain:null,nextEnemyId:1,particles:[],damageNumbers:[],drops:[],spawned:0,phaseDelay:0,elapsed:0,portal:null,spawnZone:{x:w*.89,y:h*.52}};
+      game={phase:1,kills:0,phaseKills:0,player:{x:w*.18,y:h*.52,r:19,hp:220,maxHp:220,damage:27.72,speed:235,attack:0,specialCharge:0,successfulHits:0,invuln:0,poisonTime:0,poisonTick:0,facing:0,revivalUsed:false,revived:false},enemies:[],shots:[],enemyShots:[],crows:[],crowCorpses:[],crowSwarms:[],rain:null,nextEnemyId:1,particles:[],damageNumbers:[],drops:[],spawned:0,phaseDelay:0,elapsed:0,portal:null,spawnZone:{x:w*.89,y:h*.52}};
       nextPhase();
     }
     function nextPhase(){
@@ -232,7 +268,7 @@
       for(let i=0;i<count;i++){const a=rand(0,Math.PI*2),s=rand(power*.25,power);game.particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.25,.65),max:.65,r:rand(1.5,4),color})}
     }
     function witchDamage(amount){
-      return amount*(game.player.revived?1.1:1);
+      return amount*(game.player.revived?1.2:1);
     }
     function damageEnemy(enemy,amount,color="#f2dcff"){
       if(!enemy||enemy.hp<=0||amount<=0)return 0;
@@ -245,6 +281,7 @@
       const p=game.player,index=game.crows.length;
       game.crows.push({x:p.x,y:p.y-16,hp:300,maxHp:300,state:"birth",timer:1.15,orbit:index*Math.PI*.72,anim:rand(0,6.28),hit:0,poisonTime:0,poisonTick:0,target:null});
       burst(p.x,p.y-18,"#b881e5",24,180);
+      playSfx("summon");
       showNotice("Um corvo atende ao chamado","Aliado invocado · 300 de vida");
     }
     function triggerCrowSwarm(enemy){
@@ -294,11 +331,12 @@
         for(const e of game.enemies){
           if(Math.hypot(e.x-x,e.y-y)>radius)continue;
           game.rain.affected.add(e.id);
-          if(ascended){damageEnemy(e,witchDamage(42),"#ff9da8");e.stun=Math.max(e.stun,1);e.hit=.25;burst(e.x,e.y,"#d64c69",10,130)}
+          if(ascended){damageEnemy(e,witchDamage(42),"#ff9da8");e.stun=Math.max(e.stun,4);e.hit=.25;burst(e.x,e.y,"#d64c69",10,130)}
           else e.stun=Math.max(e.stun,2);
         }
         burst(x,y,ascended?"#d64c69":"#d7adf2",34,210);
-        showNotice(ascended?"Eclipse Rubro":"Chuva de corvos",ascended?"Os corvos carmesins puxam tudo para a implosão":"4 segundos de tormenta · atordoa por 2 segundos");
+        playSfx("special");
+        showNotice(ascended?"Eclipse Rubro":"Chuva de corvos",ascended?"Implosão carmesim · atordoa por 4 segundos":"4 segundos de tormenta · atordoa por 2 segundos");
         updateHUD();return;
       }
       if(p.attack>0)return;
@@ -307,6 +345,7 @@
       const speed=p.revived?650:820,rangeInPixels=Math.max(70,w*.32-84)*(p.revived ? .8 : 1),range=rangeInPixels/speed;
       game.shots.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,r:p.revived?15:12,life:range,damage:witchDamage(p.damage),special:false,age:0,phase:rand(0,Math.PI*2),empowered:p.revived});
       burst(x,y,p.revived?"#d85a77":"#f1d8ff",18,140);
+      playSfx("shoot");
     }
     function update(dt){
       if(!game){
@@ -394,7 +433,7 @@
               target.hp=Math.max(0,target.hp-e.damage);target.hit=.25;
               burst(target.x,target.y,"#da87ef",15,130);
             }else if(p.invuln<=0){
-              p.hp-=e.damage;p.invuln=.55;
+              p.hp-=e.damage;p.invuln=.55;playSfx("hurt");
               burst(p.x,p.y,arconte?"#d46a9d":"#a68bd1",arconte?18:12,155);
               triggerCrowSwarm(e);
               if(p.hp<=0){p.hp=0;finishGame();return}
@@ -476,7 +515,7 @@
             let damage=s.damage;
             const towardWitch=Math.atan2(p.y-e.y,p.x-e.x);
             if(e.type==="warden"&&Math.cos(towardWitch-e.facing)>.25)damage*=.4;
-            damageEnemy(e,damage);e.hit=.16;burst(s.x,s.y,"#edccff",14,155);hit=true;
+            damageEnemy(e,damage);e.hit=.16;burst(s.x,s.y,"#edccff",14,155);playSfx("hit");hit=true;
             p.successfulHits++;
             p.specialCharge=clamp(p.specialCharge+5,0,100);
             if(p.successfulHits>=30&&game.crows.length<maxAlliedCrows){p.successfulHits=0;summonCrow()}
@@ -497,7 +536,7 @@
           }
           if(target.hp<=0){game.enemyShots.splice(i,1);continue}
         }else if(Math.hypot(s.x-p.x,s.y-p.y)<p.r+8&&p.invuln<=0){
-          p.hp-=s.damage;p.invuln=.55;burst(p.x,p.y,s.poison?"#9bc769":"#b84f62",8,100);
+          p.hp-=s.damage;p.invuln=.55;playSfx("hurt");burst(p.x,p.y,s.poison?"#9bc769":"#b84f62",8,100);
           if(s.poison){p.poisonTime=3;p.poisonTick=1;showNotice("Veneno da serpente","12 de dano por segundo durante 3 segundos")}
           game.enemyShots.splice(i,1);
           triggerCrowSwarm(s.source);
@@ -558,7 +597,7 @@
           if(e.hp<=0||Math.hypot(e.x-rain.x,e.y-rain.y)>rain.radius)continue;
           if(!rain.affected.has(e.id)){
             rain.affected.add(e.id);
-            if(rain.ascended){damageEnemy(e,witchDamage(42),"#ff9da8");e.stun=Math.max(e.stun,1);e.hit=.25;burst(e.x,e.y,"#d64c69",10,130)}
+            if(rain.ascended){damageEnemy(e,witchDamage(42),"#ff9da8");e.stun=Math.max(e.stun,4);e.hit=.25;burst(e.x,e.y,"#d64c69",10,130)}
             else e.stun=Math.max(e.stun,2);
           }
           if(rain.tick<=0){
@@ -602,8 +641,8 @@
       for(let i=game.drops.length-1;i>=0;i--){
         const d=game.drops[i];d.life-=dt;d.bob+=dt*3;
         if(Math.hypot(p.x-d.x,p.y-d.y)<p.r+d.r+4){
-          if(d.type==="health"){p.hp=Math.min(p.maxHp,p.hp+28);burst(d.x,d.y,"#80d6a2",17,140);showNotice("Vitalidade restaurada","+28 vida")}
-          else{p.damage+=3;burst(d.x,d.y,"#d5a1ef",17,140);showNotice("Magia ampliada","+3 dano permanente")}
+          if(d.type==="health"){p.hp=Math.min(p.maxHp,p.hp+28);burst(d.x,d.y,"#80d6a2",17,140);playSfx("pickup");showNotice("Vitalidade restaurada","+28 vida")}
+          else{p.damage+=3;burst(d.x,d.y,"#d5a1ef",17,140);playSfx("pickup");showNotice("Magia ampliada","+3 dano permanente")}
           game.drops.splice(i,1);continue;
         }
         if(d.life<=0)game.drops.splice(i,1);
@@ -651,6 +690,7 @@
       mouse.down=false;
       burst(p.x,p.y,"#d7adf2",42,220);
       burst(p.x,p.y,"#fff0ff",16,145);
+      playSfx("revive");
     }
     function finishGame(){
       if(game&&!game.player.revivalUsed){startResurrection();return}
@@ -1756,7 +1796,7 @@
         if(intro)drawIntro();
         else if(selecting){
           drawFloor();
-          drawWitch({x:w*.5,y:h*.59,r:19,hp:200,maxHp:200,attack:0,facing:0,revived:false},performance.now()/1000,1,1.9);
+          drawWitch({x:w*.5,y:h*.59,r:19,hp:220,maxHp:220,attack:0,facing:0,revived:false},performance.now()/1000,1,1.9);
         }
         return;
       }
